@@ -212,7 +212,90 @@ void lu_solve_inplace(const LU& f, double* X, std::size_t r) {
     }
 }
 
+#ifdef FM_USE_LAPACK
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
+// Our row-major A is A^T in LAPACK's column-major view, so dgetrf factors A^T.
+// det(A^T) = det(A); inv(A^T) read back row-major is inv(A); and
+// dgetrs with trans='T' solves (A^T)^T X = A X = B.
+struct LapackLU {
+    Array a;
+    std::vector<__CLPK_integer> ipiv;
+    __CLPK_integer n = 0, info = 0;
+};
+
+LapackLU lapack_lu(py::handle obj) {
+    LapackLU f;
+    f.a = as_matrix_copy(obj, "matrix");
+    if (f.a.d0 != f.a.d1) throw py::value_error("matrix must be square");
+    f.n = static_cast<__CLPK_integer>(f.a.d0);
+    f.ipiv.resize(std::max<std::size_t>(1, f.a.d0));
+    if (f.n == 0) return f;
+    py::gil_scoped_release nogil;
+    dgetrf_(&f.n, &f.n, f.a.ptr, &f.n, f.ipiv.data(), &f.info);
+    return f;
+}
+
+double det_lapack(py::handle obj) {
+    LapackLU f = lapack_lu(obj);
+    if (f.info > 0) return 0.0;  // exactly singular
+    double d = 1.0;
+    for (__CLPK_integer i = 0; i < f.n; ++i) {
+        d *= f.a.ptr[static_cast<std::size_t>(i) * f.a.d0 + static_cast<std::size_t>(i)];
+        if (f.ipiv[static_cast<std::size_t>(i)] != i + 1) d = -d;
+    }
+    return d;
+}
+
+Array inv_lapack(py::handle obj) {
+    LapackLU f = lapack_lu(obj);
+    if (f.info > 0) throw py::value_error("singular matrix");
+    if (f.n == 0) return f.a;
+    __CLPK_integer lwork = -1, info = 0;
+    double wq = 0.0;
+    dgetri_(&f.n, f.a.ptr, &f.n, f.ipiv.data(), &wq, &lwork, &info);
+    lwork = std::max<__CLPK_integer>(1, static_cast<__CLPK_integer>(wq));
+    std::vector<double> work(static_cast<std::size_t>(lwork));
+    {
+        py::gil_scoped_release nogil;
+        dgetri_(&f.n, f.a.ptr, &f.n, f.ipiv.data(), work.data(), &lwork, &info);
+    }
+    if (info != 0) throw py::value_error("singular matrix");
+    return f.a;
+}
+
+py::object solve_lapack(py::handle a_obj, py::handle b_obj) {
+    LapackLU f = lapack_lu(a_obj);
+    if (f.info > 0) throw py::value_error("singular matrix");
+    ArrayRef b = as_input(b_obj);
+    const std::size_t n = f.a.d0;
+    if (b.d0 != n || b.ndim == 0) throw py::value_error("solve: b must have as many rows as A");
+    const std::size_t r = b.ndim == 2 ? b.d1 : 1;
+    Array x = b.ndim == 2 ? Array::mat(n, r) : Array::vec(n);
+    if (n == 0) return py::cast(std::move(x));
+    std::vector<double> X(n * r);  // column-major right-hand sides
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < r; ++j) X[j * n + i] = b.ptr[i * r + j];
+    char trans = 'T';
+    __CLPK_integer nrhs = static_cast<__CLPK_integer>(r), info = 0;
+    {
+        py::gil_scoped_release nogil;
+        dgetrs_(&trans, &f.n, &nrhs, f.a.ptr, &f.n, f.ipiv.data(), X.data(), &f.n, &info);
+    }
+    if (info != 0) throw py::value_error("solve failed");
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < r; ++j) x.ptr[i * r + j] = X[j * n + i];
+    return py::cast(std::move(x));
+}
+
+#pragma clang diagnostic pop
+#endif
+
 py::object solve(py::handle a_obj, py::handle b_obj) {
+#ifdef FM_USE_LAPACK
+    return solve_lapack(a_obj, b_obj);
+#endif
     LU f = lu_decompose(a_obj);
     if (f.singular) throw py::value_error("singular matrix");
     ArrayRef b = as_input(b_obj);
@@ -235,6 +318,9 @@ Array identity(std::size_t n) {
 }
 
 Array inverse(py::handle a_obj) {
+#ifdef FM_USE_LAPACK
+    return inv_lapack(a_obj);
+#endif
     LU f = lu_decompose(a_obj);
     if (f.singular) throw py::value_error("singular matrix");
     const std::size_t n = f.a.d0;
@@ -246,6 +332,9 @@ Array inverse(py::handle a_obj) {
 }
 
 double determinant(py::handle a_obj) {
+#ifdef FM_USE_LAPACK
+    return det_lapack(a_obj);
+#endif
     LU f = lu_decompose(a_obj);
     if (f.singular) return 0.0;
     const std::size_t n = f.a.d0;
@@ -790,9 +879,11 @@ void register_linalg(py::module_& m) {
         d["matmul_kernel"] = gemm_kernel_name();
 #ifdef FM_USE_LAPACK
         d["eigh_svd"] = "apple-accelerate";
+        d["solve_inv_det"] = "apple-accelerate";
         d["exp_log_sin"] = "apple-vforce";
 #else
         d["eigh_svd"] = "fopmath";
+        d["solve_inv_det"] = "fopmath";
         d["exp_log_sin"] = "fopmath";
 #endif
         return d;
