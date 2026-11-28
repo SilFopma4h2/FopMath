@@ -27,7 +27,25 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(pybind11)
 
+find_package(Threads REQUIRED)
+
 pybind11_add_module(FopMath
     main.cpp
     functies.cpp
+    src/parallel.cpp
+    src/ndarray.cpp
+    src/linalg.cpp
+    src/gemm.cpp
+    src/calculus.cpp
+    src/algebra.cpp
 )
+target_link_libraries(FopMath PRIVATE Threads::Threads)
+if(APPLE)
+    target_link_libraries(FopMath PRIVATE "-framework Accelerate")
+endif()
+
+if(MSVC)
+    target_compile_options(FopMath PRIVATE /O2 /fp:precise)
+else()
+    target_compile_options(FopMath PRIVATE -O3 -fno-math-errno)
+endif()

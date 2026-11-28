@@ -1,4 +1,5 @@
 #include "functies.hpp"
+#include "src/ndarray.hpp"
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <iostream>
@@ -140,7 +141,6 @@ PYBIND11_MODULE(FopMath, m, py::mod_gil_not_used()) {
     m.def("permutations", &permutations, py::arg("n"), py::arg("k"), "nPr: ordered ways to pick k from n");
 
     // Powers, roots, logarithms
-    m.def("power", &power, py::arg("base"), py::arg("exponent"));
     m.def("nth_root", &nth_root, py::arg("x"), py::arg("n"), "n-th root (odd roots of negatives allowed)");
     m.def("logarithm", &logarithm, py::arg("x"), py::arg("base") = 10.0);
 
@@ -159,9 +159,10 @@ PYBIND11_MODULE(FopMath, m, py::mod_gil_not_used()) {
     m.def("percentage", &percentage, py::arg("part"), py::arg("whole"));
     m.def("percentage_change", &percentage_change, py::arg("old_value"), py::arg("new_value"));
 
-    // Statistics
-    m.def("mean", &mean, py::arg("values"));
-    m.def("median", &median, py::arg("values"));
-    m.def("variance", &variance, py::arg("values"), py::arg("sample") = false);
-    m.def("std_dev", &std_dev, py::arg("values"), py::arg("sample") = false);
+    // Fast arrays (numpy-style), linear algebra, calculus and algebra.
+    // Order matters: linalg uses functions registered by register_array.
+    register_array(m);
+    register_linalg(m);
+    register_calculus(m);
+    register_algebra(m);
 }

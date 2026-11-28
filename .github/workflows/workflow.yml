@@ -19,7 +19,10 @@ jobs:
       # Build native wheels for both Apple Silicon (arm64) and Intel Macs.
       CIBW_ARCHS_MACOS: x86_64 arm64
       MACOSX_DEPLOYMENT_TARGET: "10.15"
-      CIBW_TEST_COMMAND: python {project}/tests/test_fopmath.py
+      CIBW_TEST_COMMAND: >-
+        python -m pip install --only-binary=:all: numpy || echo "no numpy wheel, skipping numpy tests"
+        && python {project}/tests/test_fopmath.py
+        && python {project}/tests/test_numpy_compat.py
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

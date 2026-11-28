@@ -6,3 +6,6 @@ include functies.hpp
 include CMakeLists.txt
 include main.py
 include tests/test_fopmath.py
+recursive-include src *.cpp *.hpp
+include tests/test_numpy_compat.py
+recursive-include benchmarks *.py

@@ -15,10 +15,6 @@ void require(bool ok, const char* message) {
     }
 }
 
-void require_not_empty(const std::vector<double>& values) {
-    require(!values.empty(), "values must not be empty");
-}
-
 } // namespace
 
 // ---------- Number theory ----------
@@ -117,10 +113,6 @@ std::uint64_t permutations(int n, int k) {
 
 // ---------- Powers, roots, logarithms ----------
 
-double power(double base, double exponent) {
-    return std::pow(base, exponent);
-}
-
 double nth_root(double x, int n) {
     require(n != 0, "n must not be 0");
     if (x < 0) {
@@ -182,43 +174,6 @@ double percentage(double part, double whole) {
 double percentage_change(double old_value, double new_value) {
     require(old_value != 0, "old_value must not be 0");
     return (new_value - old_value) / std::fabs(old_value) * 100.0;
-}
-
-// ---------- Statistics ----------
-
-double mean(const std::vector<double>& values) {
-    require_not_empty(values);
-    double sum = 0.0;
-    for (double v : values) {
-        sum += v;
-    }
-    return sum / static_cast<double>(values.size());
-}
-
-double median(std::vector<double> values) {
-    require_not_empty(values);
-    std::sort(values.begin(), values.end());
-    std::size_t mid = values.size() / 2;
-    if (values.size() % 2 == 0) {
-        return (values[mid - 1] + values[mid]) / 2.0;
-    }
-    return values[mid];
-}
-
-double variance(const std::vector<double>& values, bool sample) {
-    require_not_empty(values);
-    require(!sample || values.size() >= 2, "sample variance needs at least 2 values");
-    double m = mean(values);
-    double sum_sq = 0.0;
-    for (double v : values) {
-        sum_sq += (v - m) * (v - m);
-    }
-    double n = static_cast<double>(values.size());
-    return sum_sq / (sample ? n - 1.0 : n);
-}
-
-double std_dev(const std::vector<double>& values, bool sample) {
-    return std::sqrt(variance(values, sample));
 }
 
 } // namespace fopmath

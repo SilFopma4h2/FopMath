@@ -20,7 +20,6 @@ std::uint64_t combinations(int n, int k);   // nCr
 std::uint64_t permutations(int n, int k);   // nPr
 
 // Powers, roots, logarithms
-double power(double base, double exponent);
 double nth_root(double x, int n);
 double logarithm(double x, double base);
 
@@ -38,11 +37,5 @@ double cone_volume(double radius, double height);
 // Percentages
 double percentage(double part, double whole);
 double percentage_change(double old_value, double new_value);
-
-// Statistics on a list of numbers
-double mean(const std::vector<double>& values);
-double median(std::vector<double> values);
-double variance(const std::vector<double>& values, bool sample);
-double std_dev(const std::vector<double>& values, bool sample);
 
 } // namespace fopmath
