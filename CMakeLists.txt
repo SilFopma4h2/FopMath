@@ -1,14 +1,23 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(CppPython LANGUAGES CXX)
+project(FopMath LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Works on Windows, macOS and Linux. CMake finds the active Python by itself.
+# To pick a specific one, pass it on the command line, e.g.:
+#   cmake -B build -DPython_EXECUTABLE=$(which python3)
+#   cmake -B build -DPython_EXECUTABLE="C:/Program Files/Python312/python.exe"
+#
+# macOS: build for Apple Silicon + Intel in one go with
+#   cmake -B build -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+if(APPLE AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15" CACHE STRING "Minimum macOS version")
+endif()
+
 set(PYBIND11_FINDPYTHON ON)
-set(Python3_ROOT_DIR "C:/Program Files/Python312")
-set(Python3_EXECUTABLE "C:/Program Files/Python312/python.exe")
-find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter Development)
+find_package(Python 3.8 REQUIRED COMPONENTS Interpreter Development.Module)
 
 include(FetchContent)
 FetchContent_Declare(

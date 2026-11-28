@@ -5,3 +5,4 @@ include functies.cpp
 include functies.hpp
 include CMakeLists.txt
 include main.py
+include tests/test_fopmath.py
