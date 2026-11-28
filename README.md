@@ -35,6 +35,8 @@ Prebuilt wheels: Windows, Linux, macOS (Apple Silicon and Intel). No compiler ne
 float64 arrays as input for both, 10 million elements unless stated). Linux, 4-core Xeon
 (AVX-512), numpy 2.5.5 with OpenBLAS:
 
+**Linux / Windows-style build (own kernels):**
+
 | Operation | numpy | FopMath | |
 |---|---:|---:|---:|
 | sum | 3.4 ms | 1.1 ms | **3.1x faster** |
@@ -62,7 +64,33 @@ float64 arrays as input for both, 10 million elements unless stated). Linux, 4-c
 | eigh 100×100 | 0.9 ms | 1.1 ms | 1.2x slower |
 | svd 100×100 | 1.5 ms | 9.4 ms | 6x slower |
 
-<!-- MAC_RESULTS -->
+**macOS, Apple Silicon** (GitHub's M1 runner, 3 cores, numpy 2.5.5 with Accelerate):
+
+| Operation | numpy | FopMath | |
+|---|---:|---:|---:|
+| sum | 3.2 ms | 1.8 ms | **1.8x faster** |
+| std | 24.2 ms | 3.8 ms | **6.4x faster** |
+| dot | 5.2 ms | 3.6 ms | **1.4x faster** |
+| x + y (new array) | 14.5 ms | 5.6 ms | **2.6x faster** |
+| sqrt | 14.0 ms | 3.7 ms | **3.7x faster** |
+| exp | 92.7 ms | 6.6 ms | **14x faster** |
+| sin | 91.9 ms | 7.1 ms | **13x faster** |
+| log | 78.9 ms | 8.9 ms | **8.9x faster** |
+| polyval (degree 20) | 375 ms | 31.2 ms | **12x faster** |
+| cumsum | 46.0 ms | 8.3 ms | **5.5x faster** |
+| sort | 556 ms | 85.6 ms | **6.5x faster** |
+| random | 63.0 ms | 9.6 ms | **6.6x faster** |
+| trapz | 26.1 ms | 2.0 ms | **13x faster** |
+| gradient | 29.9 ms | 3.2 ms | **9.4x faster** |
+| solve 500×500 | 2.4 ms | 2.0 ms | **1.2x faster** |
+| det 500×500 | 2.5 ms | 1.7 ms | **1.5x faster** |
+| inv 500×500 | 6.2 ms | 5.4 ms | **1.2x faster** |
+| matmul 100 / 500 / 1000 | 17 µs / 1.1 ms / 13.6 ms | 18 µs / 1.2 ms / 14.7 ms | same |
+| eigh / svd 100×100 | 1.1 / 1.5 ms | 1.1 / 1.4 ms | same |
+| median | 115 ms | 136 ms | 1.2x slower |
+
+On a Mac nothing is clearly slower than numpy. Timings on shared CI machines vary by
+±20%; run `python benchmarks/bench.py` to measure your own machine.
 
 Why, honestly:
 
@@ -76,8 +104,9 @@ Why, honestly:
   chosen at runtime) that gets close for large matrices, but not for small ones.
   `svd` uses one-sided Jacobi: very accurate, but slower.
 - **On a Mac** FopMath uses Apple's **Accelerate** framework (built into macOS) for matrix
-  multiply, `eigh` and `svd`, and **vForce** for `exp`/`log`/`sin`/...: the same speed class
-  as numpy, which uses Accelerate too.
+  multiply, `solve`/`inv`/`det`, `eigh` and `svd`, and **vForce** for `exp`/`log`/`sin`/...
+  numpy uses Accelerate for linear algebra too (same speed), but not vForce: hence the
+  9–14x on `exp`/`sin`/`log`.
 - Small arrays (< ~30 000 elements) run on one thread; there FopMath and numpy are
   roughly equal (function call overhead dominates).
 - With only 1 CPU core, most of the "x times faster" disappears.
@@ -86,7 +115,8 @@ Check what is active on your machine:
 
 ```python
 >>> fm.build_info()
-{'threads': 8, 'matmul_kernel': 'apple-accelerate', 'eigh_svd': 'apple-accelerate', 'exp_log_sin': 'apple-vforce'}
+{'threads': 8, 'matmul_kernel': 'apple-accelerate', 'eigh_svd': 'apple-accelerate',
+ 'solve_inv_det': 'apple-accelerate', 'exp_log_sin': 'apple-vforce'}
 ```
 
 ## Arrays
